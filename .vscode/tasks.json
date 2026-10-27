@@ -1,0 +1,41 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Maven: test",
+      "type": "shell",
+      "command": "./mvnw test",
+      "windows": {
+        "command": ".\\mvnw.cmd test"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": "$maven"
+    },
+    {
+      "label": "Maven: clean test",
+      "type": "shell",
+      "command": "./mvnw clean test",
+      "windows": {
+        "command": ".\\mvnw.cmd clean test"
+      },
+      "group": "test",
+      "problemMatcher": "$maven"
+    },
+    {
+      "label": "Maven: compile",
+      "type": "shell",
+      "command": "./mvnw compile",
+      "windows": {
+        "command": ".\\mvnw.cmd compile"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$maven"
+    }
+  ]
+}
