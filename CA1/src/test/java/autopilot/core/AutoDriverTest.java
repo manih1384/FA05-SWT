@@ -6,134 +6,96 @@ import autopilot.sensor.ObstacleSensor;
 import autopilot.sensor.SpeedSensor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AutoDriverTest {
+    private static final double CURRENT_SPEED_KMH = 80.0;
+    private static final double TARGET_SPEED_KMH = 80.0;
+    private static final double CLEAR_DISTANCE_METERS = 100.0;
+    private static final double CENTERED_LANE_OFFSET_METERS = 0.0;
+    private static final double LANE_DEVIATION_METERS = 1.0;
+    private static final double CENTERED_STEERING_DEGREES = 0.0;
+    private static final double LANE_CORRECTION_DEGREES = 45.0;
+    private static final double NO_BRAKE_PRESSURE = 0.0;
+    private static final double SAFE_MODE_BRAKE_PRESSURE = 30.0;
+    private static final double TOLERANCE = 1.0e-9;
 
     private SpeedSensor speedSensor;
     private ObstacleSensor obstacleSensor;
     private LaneSensor laneSensor;
-    private AutoDriver autoDriver;
+
+    private enum FailedSensor { SPEED, OBSTACLE }
 
     @BeforeEach
     void setUp() {
-        speedSensor = new SpeedSensor() {
-            @Override
-            public double getSpeedKmh() {
-                return 80.0;
-            }
-        };
-
-        obstacleSensor = new ObstacleSensor() {
-            @Override
-            public double getDistanceMeters() {
-                return 100.0;
-            }
-        };
-
-        laneSensor = new LaneSensor() {
-            @Override
-            public double getLaneOffsetMeters() {
-                return 0.0;
-            }
-        };
-
-        autoDriver = new AutoDriver(
-                speedSensor,
-                obstacleSensor,
-                laneSensor,
-                80.0
-        );
+        speedSensor = () -> CURRENT_SPEED_KMH;
+        obstacleSensor = () -> CLEAR_DISTANCE_METERS;
+        laneSensor = () -> CENTERED_LANE_OFFSET_METERS;
     }
 
     @Test
-    void test1() {
-        AutoDriver.DriveResult result = autoDriver.tick(GearBox.Gear.D);
+    void shouldHoldSpeedWhenRoadIsClearAndTargetSpeedIsReached() {
+        AutoDriver autoDriver = createDriver();
+        AutoDriver.DriveResult expected = new AutoDriver.DriveResult(
+                CENTERED_STEERING_DEGREES, NO_BRAKE_PRESSURE,
+                AdaptiveCruise.Mode.HOLD, false, false);
 
-        assertNotNull(result);
-        assertFalse(result.safeMode());
-        assertNotNull(result.cruiseMode());
-        assertEquals(0.0, result.brakePressure());
+        AutoDriver.DriveResult actual = autoDriver.tick(GearBox.Gear.D);
+
+        // The immutable record represents one complete normal-driving result.
+        assertEquals(expected, actual);
     }
 
-    @Test
-    void testLanePositive() {
-        laneSensor = new LaneSensor() {
-            @Override
-            public double getLaneOffsetMeters() {
-                return 1.0;
-            }
-        };
-
-        autoDriver = new AutoDriver(
-                speedSensor, obstacleSensor, laneSensor, 80.0
-        );
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("laneCorrectionCases")
+    void shouldCorrectLaneDeviationInOppositeDirection(String scenario,
+                                                       double laneOffsetMeters,
+                                                       double expectedSteeringDegrees) {
+        laneSensor = () -> laneOffsetMeters;
+        AutoDriver autoDriver = createDriver();
 
         AutoDriver.DriveResult result = autoDriver.tick(GearBox.Gear.D);
 
-        assertTrue(result.steeringAngleDegrees() < 0.0);
+        assertEquals(expectedSteeringDegrees, result.steeringAngleDegrees(), TOLERANCE, scenario);
     }
 
-    @Test
-    void testLaneNegative() {
-        laneSensor = new LaneSensor() {
-            @Override
-            public double getLaneOffsetMeters() {
-                return -1.0;
-            }
-        };
-
-        autoDriver = new AutoDriver(
-                speedSensor, obstacleSensor, laneSensor, 80.0
-        );
-
-        AutoDriver.DriveResult result = autoDriver.tick(GearBox.Gear.D);
-
-        assertTrue(result.steeringAngleDegrees() > 0.0);
+    static Stream<Arguments> laneCorrectionCases() {
+        return Stream.of(
+                Arguments.of("right deviation requires left steering",
+                        LANE_DEVIATION_METERS, -LANE_CORRECTION_DEGREES),
+                Arguments.of("left deviation requires right steering",
+                        -LANE_DEVIATION_METERS, LANE_CORRECTION_DEGREES));
     }
 
-    @Test
-    void testSpeedSensorFailure() {
-        speedSensor = new SpeedSensor() {
-            @Override
-            public double getSpeedKmh() {
-                throw new SensorFailureException("Speed sensor failed");
-            }
-        };
+    @ParameterizedTest(name = "failed sensor = {0}")
+    @MethodSource("failedSensors")
+    void shouldEnterSafeModeWhenSensorFails(FailedSensor failedSensor) {
+        SensorFailureException failure = new SensorFailureException(failedSensor + " sensor unavailable");
+        switch (failedSensor) {
+            case SPEED -> speedSensor = () -> { throw failure; };
+            case OBSTACLE -> obstacleSensor = () -> { throw failure; };
+        }
+        AutoDriver autoDriver = createDriver();
+        AutoDriver.DriveResult expected = new AutoDriver.DriveResult(
+                CENTERED_STEERING_DEGREES, SAFE_MODE_BRAKE_PRESSURE,
+                AdaptiveCruise.Mode.BRAKE, false, true);
 
-        autoDriver = new AutoDriver(
-                speedSensor, obstacleSensor, laneSensor, 80.0
-        );
+        AutoDriver.DriveResult actual = autoDriver.tick(GearBox.Gear.D);
 
-        AutoDriver.DriveResult result = autoDriver.tick(GearBox.Gear.D);
-
-        assertTrue(result.safeMode());
-        assertEquals(30.0, result.brakePressure());
-        assertEquals(0.0, result.steeringAngleDegrees());
-        assertEquals(AdaptiveCruise.Mode.BRAKE, result.cruiseMode());
-        assertFalse(result.warningActive());
+        assertEquals(expected, actual, "safe-mode result after " + failedSensor + " failure");
     }
 
-    @Test
-    void testObstacleSensorFailure() {
-        obstacleSensor = new ObstacleSensor() {
-            @Override
-            public double getDistanceMeters() {
-                throw new SensorFailureException("Obstacle sensor failed");
-            }
-        };
+    static Stream<FailedSensor> failedSensors() {
+        return Stream.of(FailedSensor.SPEED, FailedSensor.OBSTACLE);
+    }
 
-        autoDriver = new AutoDriver(
-                speedSensor, obstacleSensor, laneSensor, 80.0
-        );
-
-        AutoDriver.DriveResult result = autoDriver.tick(GearBox.Gear.D);
-
-        assertTrue(result.safeMode());
-        assertEquals(30.0, result.brakePressure());
-        assertEquals(0.0, result.steeringAngleDegrees());
-        assertEquals(AdaptiveCruise.Mode.BRAKE, result.cruiseMode());
-        assertFalse(result.warningActive());
+    private AutoDriver createDriver() {
+        return new AutoDriver(speedSensor, obstacleSensor, laneSensor, TARGET_SPEED_KMH);
     }
 }

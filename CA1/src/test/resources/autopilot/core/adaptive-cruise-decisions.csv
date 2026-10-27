@@ -1,0 +1,17 @@
+scenario,speedKmh,distanceMeters,expectedMode,expectedAmount
+Below emergency distance,80.0,19.9,EMERGENCY_BRAKE,100.0
+Exactly at emergency distance,80.0,20.0,EMERGENCY_BRAKE,100.0
+Just above emergency distance,80.0,20.1,BRAKE,49.75
+Proportional braking,80.0,30.0,BRAKE,25.0
+Just below safe distance,80.0,39.9,BRAKE,0.25
+Exactly at safe distance without prior braking,80.0,40.0,HOLD,0.0
+Just above safe distance without prior braking,80.0,40.1,ACCELERATE,5.0
+Target speed gap above acceleration limit,94.9,100.0,ACCELERATE,5.0
+Target speed gap exactly at acceleration limit,95.0,100.0,ACCELERATE,5.0
+Target speed gap below acceleration limit,98.0,100.0,ACCELERATE,2.0
+Already at target speed with clear distance,100.0,100.0,HOLD,0.0
+Above target speed with clear distance,120.0,100.0,HOLD,0.0
+Unsafe distance overrides being above target speed,120.0,45.0,BRAKE,25.0
+Emergency distance overrides being at target speed,100.0,25.0,EMERGENCY_BRAKE,100.0
+Stopped with zero obstacle distance,0.0,0.0,EMERGENCY_BRAKE,100.0
+Stopped with positive obstacle distance,0.0,1.0,ACCELERATE,5.0

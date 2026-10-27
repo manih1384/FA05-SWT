@@ -1,0 +1,9 @@
+scenario,speedKmh,distanceMeters
+Negative speed,-0.1,100.0
+NaN speed,NaN,100.0
+Positive infinite speed,Infinity,100.0
+Negative infinite speed,-Infinity,100.0
+Negative distance,80.0,-0.1
+NaN distance,80.0,NaN
+Positive infinite distance,80.0,Infinity
+Negative infinite distance,80.0,-Infinity
