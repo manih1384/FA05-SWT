@@ -52,13 +52,7 @@ JUnit XML and text reports are generated under `target/surefire-reports/`.
 In VS Code, open this directory and use **Java: Configure Java Runtime** to check the project JDK.
 Tests can also be run from the Testing panel or the terminal commands above.
 
-## Assignment evidence
-
-- [Test design, AutoDriver review, and all five parameter-source examples](docs/TESTING.md)
-- [Selected defect-detection experiments](docs/MUTATION-TESTING.md)
-- [Repository upload and submission instructions](docs/SUBMISSION.md)
-
-Production code is the supplied implementation; the assignment work is in the tests and documentation.
+Production code is the supplied implementation; the assignment work is in the tests.
 The original code base is [UT-SWT/F05-CA1](https://github.com/UT-SWT/F05-CA1).
 
 ## Architecture

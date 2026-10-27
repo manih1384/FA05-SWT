@@ -1,6 +1,10 @@
 # Maven build output
 target/
 
+# Local notes and assignment document (keep out of the repository)
+/docs/
+/SWT-05-CA1.pdf
+
 # Compiled Java class files
 *.class
 
