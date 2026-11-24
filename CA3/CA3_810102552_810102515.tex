@@ -1,0 +1,265 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2cm, top=2.2cm, bottom=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+
+% Color Palette
+\definecolor{primary}{HTML}{1E3A5F}
+\definecolor{accent}{HTML}{2B6CB0}
+\definecolor{smellred}{HTML}{B83227}
+\definecolor{smellbg}{HTML}{FDF4F3}
+\definecolor{patternblue}{HTML}{1E5B88}
+\definecolor{patternbg}{HTML}{F2F7FB}
+\definecolor{codebg}{HTML}{F6F8FA}
+\definecolor{codeborder}{HTML}{D0D7DE}
+\definecolor{muted}{HTML}{57606A}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accent,
+    urlcolor=accent,
+    pdftitle={CA3 Code Review Report - Elevator Simulator},
+    pdfauthor={Mani Hosseini, Shayan Maleki}
+}
+
+% Header & Footer
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textcolor{muted}{Software Testing -- CA3 Review Report}}
+\rhead{\small\textcolor{muted}{Elevator Simulator (\texttt{F05-CA3})}}
+\cfoot{\small\textcolor{muted}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Java Code Listing Style
+\lstdefinestyle{javastyle}{
+    language=Java,
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{accent}\bfseries,
+    stringstyle=\color{smellred},
+    commentstyle=\color{muted}\itshape,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeborder},
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    aboveskip=6pt,
+    belowskip=6pt,
+    xleftmargin=4pt,
+    xrightmargin=4pt
+}
+\lstset{style=javastyle}
+
+% Callout Boxes
+\newtcolorbox{smellbox}[2][]{
+    enhanced,
+    breakable,
+    colback=smellbg,
+    colframe=smellred,
+    boxrule=0.6pt,
+    leftrule=3.5pt,
+    arc=3pt,
+    title={\textbf{#2}},
+    coltitle=smellred,
+    colbacktitle=smellbg,
+    attach title to upper={\par\vspace{3pt}},
+    fonttitle=\bfseries\normalsize,
+    top=6pt, bottom=6pt, left=8pt, right=8pt,
+    #1
+}
+
+\newtcolorbox{patternbox}[2][]{
+    enhanced,
+    breakable,
+    colback=patternbg,
+    colframe=patternblue,
+    boxrule=0.6pt,
+    leftrule=3.5pt,
+    arc=3pt,
+    title={\textbf{#2}},
+    coltitle=patternblue,
+    colbacktitle=patternbg,
+    attach title to upper={\par\vspace{3pt}},
+    fonttitle=\bfseries\normalsize,
+    top=6pt, bottom=6pt, left=8pt, right=8pt,
+    #1
+}
+
+\begin{document}
+
+% Title Banner
+\begin{tcolorbox}[
+    enhanced,
+    colback=primary,
+    colframe=primary,
+    arc=4pt,
+    top=14pt, bottom=14pt, left=14pt, right=14pt
+]
+    {\LARGE\bfseries\color{white} Software Testing -- CA3 Code Review Report}\\[4pt]
+    {\large\color{white!85!accent} Code Smells \& Design for Testability in \texttt{F05-CA3} (Elevator Simulator)}\\[10pt]
+    {\small\color{white!90!black}
+    \textbf{Students:} Mani Hosseini (810102552) \quad\&\quad Shayan Maleki (810102515)\\
+    \textbf{Course:} Software Testing -- Fall 2025 \quad\textbar\quad \textbf{References:} Lecture Slides 12 \& 13}
+\end{tcolorbox}
+
+\vspace{4pt}
+\noindent This report reviews the \texttt{F05-CA3} elevator simulator codebase and its JUnit 5 test suite. All 11 pre-written tests pass (\texttt{mvn test}), but the tests contain several \textbf{Code Smells} (Slide 13) while the main architecture uses strong \textbf{Design for Testability} patterns (Slide 12).
+
+% Overview Table
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lp{5.8cm}p{5.5cm}@{}}
+\toprule
+\textbf{Category} & \textbf{Items Found} & \textbf{Main Files} \\
+\midrule
+Code Smells (Slide 13) & 7 smells (Obscure, Conditional, Duplication) & \texttt{ElevatorServiceTest}, \texttt{LegacyPanelTest} \\
+Designability (Slide 12) & 6 testability patterns & \texttt{ElevatorService}, \texttt{ElevatorFactory}, \texttt{hardware/} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Code Smells (Lecture Slide 13)}
+% ==============================================================================
+
+\begin{smellbox}{1. Eager Test \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 13, p. 4 -- Obscure Test)}}}
+\textbf{Where:} \texttt{ElevatorServiceTest.testMoveOpenCloseAndNotifyEverything()} (lines 40--56).\\
+\textbf{Problem:} This single test checks three different actions (\texttt{moveTo}, \texttt{openDoor}, \texttt{closeDoor}) and runs 9 assertions. If it fails, it is harder to see which feature broke.
+\begin{lstlisting}
+service.moveTo(4);
+assertEquals(4, elevator.getCurrentFloor());
+...
+service.openDoor();
+assertTrue(door.isOpen());
+...
+service.closeDoor();
+assertFalse(door.isOpen());
+\end{lstlisting}
+\textbf{Suggested Fix (Slide 13):} Split into small single-condition tests (one behavior per test).
+\end{smellbox}
+
+\begin{smellbox}{2. Mystery Guest \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 13, p. 5 -- Obscure Test)}}}
+\textbf{Where:} \texttt{ElevatorServiceTest.testMoveToFloorFromFixtureFile()} (lines 59--69), using \texttt{floors.csv}.\\
+\textbf{Problem:} The expected floor comes from an external CSV file, so the reader cannot see the test data inside the test method. If someone edits or deletes \texttt{floors.csv}, the test breaks.
+\begin{lstlisting}
+var stream = getClass().getClassLoader().getResourceAsStream("floors.csv");
+...
+int floor = Integer.parseInt(firstDataLine.split(",")[0].trim());
+service.moveTo(floor);
+assertEquals(floor, elevator.getCurrentFloor());
+\end{lstlisting}
+\textbf{Suggested Fix (Slide 13):} Use an inline fresh fixture or a creation helper method inside the test.
+\end{smellbox}
+
+\begin{smellbox}{3. Hard-Coded Test Data \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 13, p. 8 -- Obscure Test)}}}
+\textbf{Where:} \texttt{ElevatorServiceTest.testMoveToHardCodedFloor()} (lines 72--75) and other tests.\\
+\textbf{Problem:} Magic numbers like \texttt{7} (or \texttt{4}, \texttt{11}, \texttt{8}) do not explain why those values were chosen (for example, whether \texttt{7} is a normal floor or a limit).
+\begin{lstlisting}
+@Test
+void testMoveToHardCodedFloor() {
+    service.moveTo(7);
+    assertEquals(7, elevator.getCurrentFloor());
+}
+\end{lstlisting}
+\textbf{Suggested Fix (Slide 13):} Replace magic numbers with named constants or clear creation methods.
+\end{smellbox}
+
+\begin{smellbox}{4. Conditional Verification Logic \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 13, p. 12 -- Conditional Test Logic)}}}
+\textbf{Where:} \texttt{ElevatorServiceTest.testSensorReadingWithConditionalVerification()} (lines 78--85).\\
+\textbf{Problem:} The test uses an \texttt{if/else} block around assertions. It is unclear which path should run, and a buggy sensor returning \texttt{0} would still pass.
+\begin{lstlisting}
+int observedFloor = service.getCurrentFloor();
+if (observedFloor == 1) {
+    assertEquals(1, observedFloor);
+} else {
+    assertEquals(0, observedFloor);
+}
+\end{lstlisting}
+\textbf{Suggested Fix (Slide 13):} Remove the \texttt{if/else} and assert the exact expected value (\texttt{assertEquals(1, observedFloor)}).
+\end{smellbox}
+
+\begin{smellbox}{5. Multiple Test Conditions \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 13, p. 15 -- Conditional Test Logic)}}}
+\textbf{Where:} \texttt{ElevatorServiceTest.testSeveralDestinationsInOneMethod()} (lines 88--97).\\
+\textbf{Problem:} One test checks three different floors (\texttt{2}, \texttt{6}, \texttt{9}). If \texttt{2} fails, \texttt{6} and \texttt{9} are never tested.
+\begin{lstlisting}
+assertEquals(2, moveAndRead(2));
+assertEquals(6, moveAndRead(6));
+assertEquals(9, moveAndRead(9));
+\end{lstlisting}
+\textbf{Suggested Fix (Slide 13):} Convert into a JUnit 5 \texttt{@ParameterizedTest}.
+\end{smellbox}
+
+\begin{smellbox}{6. Cut-and-Paste Code Reuse \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 13, p. 20 -- Test Code Duplication)}}}
+\textbf{Where:} \texttt{LegacyPanelTest.testRecordingMotorMovesToRequestedFloor()} and \texttt{testAnotherRecordingMotorScenario()} (lines 21--32).\\
+\textbf{Problem:} Both tests copy and paste the exact same setup and assertion, changing only \texttt{3} to \texttt{5}.
+\begin{lstlisting}
+RecordingMotor motor = new RecordingMotor();
+motor.moveTo(3); // repeated with 5 in the next test
+assertEquals(3, motor.getLastDestination());
+\end{lstlisting}
+\textbf{Suggested Fix (Slide 13):} Merge both tests into a \texttt{@ParameterizedTest} or a shared helper method.
+\end{smellbox}
+
+\begin{smellbox}{7. General Fixture \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 13, p. 6 -- Obscure Test)}}}
+\textbf{Where:} \texttt{ElevatorServiceTest.setUp()} (lines 28--37).\\
+\textbf{Problem:} \texttt{setUp()} builds every object (\texttt{door}, \texttt{publisher}, \texttt{receivedEvents}, etc.) before all tests, even though simple tests like \texttt{testRejectsOutOfRangeFloor()} do not use most of them. This hides what each test really needs.\\
+\textbf{Suggested Fix (Slide 13):} Keep \texttt{@BeforeEach} minimal or create only needed objects inside each test.
+\end{smellbox}
+
+% ==============================================================================
+\section{Designability \& Testability Patterns (Lecture Slide 12)}
+% ==============================================================================
+
+\noindent The production code applies all six testability patterns from Slide 12, giving good \textbf{Controllability}, \textbf{Observability}, and \textbf{Decomposability}:
+
+\begin{patternbox}{1. Dependency Injection (DI) \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 12, p. 4)}}}
+\textbf{Where:} \texttt{ElevatorService} constructor (\texttt{ElevatorService.java}, lines 17--24).\\
+\textbf{Design Benefit:} Dependencies (\texttt{Motor}, \texttt{DoorOpener}, \texttt{FloorSensor}, \texttt{ElevatorEventPublisher}) are injected instead of created inside the service, so tests can pass test doubles like \texttt{RecordingMotor} and \texttt{InMemoryFloorSensor}.
+\begin{lstlisting}
+public ElevatorService(Elevator elevator, Motor motor, DoorOpener door,
+                       FloorSensor sensor, ElevatorEventPublisher events) { ... }
+\end{lstlisting}
+\end{patternbox}
+
+\begin{patternbox}{2. Inversion of Control (IoC) \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 12, p. 5)}}}
+\textbf{Where:} \texttt{ElevatorFactory.createService()} (\texttt{ElevatorFactory.java}, lines 12--25).\\
+\textbf{Design Benefit:} Object creation and wiring are moved into a factory class. \texttt{ElevatorService} does not know which concrete \texttt{Motor} (\texttt{LegacyMotorAdapter} or \texttt{RecordingMotor}) it receives.
+\end{patternbox}
+
+\begin{patternbox}{3. Interface Segregation \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 12, p. 6)}}}
+\textbf{Where:} \texttt{DoorOpener} (\texttt{open}, \texttt{close}) and \texttt{DoorStatusReader} (\texttt{isOpen}), both implemented by \texttt{SimpleDoor}; plus small \texttt{Motor} and \texttt{FloorSensor} interfaces.\\
+\textbf{Design Benefit:} Small, focused interfaces keep dependencies clean and make test doubles easy to write.
+\end{patternbox}
+
+\begin{patternbox}{4. Wrapper / Adapter Pattern \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 12, p. 7)}}}
+\textbf{Where:} \texttt{LegacyMotorAdapter} (\texttt{LegacyMotorAdapter.java}, lines 3--14) wrapping \texttt{LegacyLiftMotor}.\\
+\textbf{Design Benefit:} Adapts \texttt{selectDestinationAndStart(int)} to the standard \texttt{Motor.moveTo(int)} interface so legacy hardware can be swapped with \texttt{RecordingMotor} in tests.
+\begin{lstlisting}
+@Override
+public void moveTo(int floor) {
+    legacyMotor.selectDestinationAndStart(floor);
+}
+\end{lstlisting}
+\end{patternbox}
+
+\begin{patternbox}{5. Configuration by Contract \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 12, p. 8)}}}
+\textbf{Where:} \texttt{ElevatorConfiguration.load()} (\texttt{ElevatorConfiguration.java}, lines 7--15) reading \texttt{elevator.properties}.\\
+\textbf{Design Benefit:} Settings like \texttt{initial.floor=1} and \texttt{motor.type=legacy} live in an external properties file rather than hard-coded in the service.
+\end{patternbox}
+
+\begin{patternbox}{6. Event / Observer Pattern \hfill {\normalfont\footnotesize\textcolor{muted}{(Slide 12, p. 9)}}}
+\textbf{Where:} \texttt{ElevatorEventListener} and \texttt{ElevatorEventPublisher} (\texttt{subscribe}, \texttt{publish}).\\
+\textbf{Design Benefit:} \texttt{ElevatorService} publishes events (\texttt{"ARRIVED:4"}, \texttt{"DOOR\_OPENED"}) without tight coupling. In \texttt{ElevatorServiceTest} (line 35), the test subscribes \texttt{receivedEvents::add} to easily observe behavior.
+\end{patternbox}
+
+\end{document}
