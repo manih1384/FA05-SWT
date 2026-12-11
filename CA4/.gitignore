@@ -1,0 +1,23 @@
+target/
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+.classpath
+.project
+.settings/
+
+# Report template & LaTeX build artifacts (only report.pdf is tracked at root)
+HW_Template/
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.synctex.gz
